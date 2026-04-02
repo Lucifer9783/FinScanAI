@@ -104,5 +104,35 @@ export const ApiService = {
   checkHealth: async () => {
     const response = await apiClient.get('/');
     return response.data;
+  },
+
+  chatWithBot: async (query: string, context: string): Promise<{ response: string }> => {
+    try {
+      const response = await apiClient.post('/chat', {
+        query: query,
+        context: context
+      });
+      return response.data;
+    } catch (error) {
+      console.error("Chat API Error:", error);
+      throw error;
+    }
+  },
+
+  uploadCSV: async (file: File) => {
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      
+      const response = await apiClient.post('/upload-csv', formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      });
+      return response.data;
+    } catch (error) {
+      console.error("Upload CSV Error:", error);
+      throw error;
+    }
   }
 };

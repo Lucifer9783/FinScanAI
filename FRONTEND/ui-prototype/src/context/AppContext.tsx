@@ -35,7 +35,6 @@ type AppContextType = {
   timeSeriesData: TimeSeriesData;
   categoryData: CategoryData;
   anomalies: Anomaly[];
-  setAnomalies: React.Dispatch<React.SetStateAction<Anomaly[]>>;
   insights: Insight[];
   transactions: Transaction[];
   setTransactions: React.Dispatch<React.SetStateAction<Transaction[]>>;
@@ -54,31 +53,61 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Data State Initializers
   const [user, setUser] = useState<User | null>(null);
-  const [kpis, setKpis] = useState<KPIs | null>(null);
-  const [timeSeriesData, setTimeSeriesData] = useState<TimeSeriesData>([]);
-  const [categoryData, setCategoryData] = useState<CategoryData>([]);
-  const [anomalies, setAnomalies] = useState<Anomaly[]>([]);
-  const [insights, setInsights] = useState<Insight[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+
+  // -------------------------------------------------------------
+  // DYNAMIC COMPUTATIONS FROM TRANSACTIONS
+  // -------------------------------------------------------------
+  const kpis = React.useMemo(() => {
+    let totalSpending = 0;
+    let anomalyCount = 0;
+    
+    transactions.forEach(t => {
+      totalSpending += t.amount;
+      if (t.isAnomaly) anomalyCount++;
+    });
+    
+    const avgTransaction = transactions.length > 0 ? totalSpending / transactions.length : 0;
+    
+    return {
+      totalSpending,
+      spendingTrend: 0, // Mock trend
+      avgTransaction,
+      anomalyCount,
+      topCategory: 'N/A'
+    };
+  }, [transactions]);
+
+  const anomalies = React.useMemo(() => {
+    return transactions
+      .filter(t => t.isAnomaly)
+      .map(t => ({
+        id: t.id,
+        date: t.date,
+        category: t.category,
+        amount: t.amount,
+        risk: 'High',
+        notes: 'Flagged by ML Model',
+        reviewed: false
+      }));
+  }, [transactions]);
+
+  const [timeSeriesData] = useState<TimeSeriesData>([]);
+  const [categoryData] = useState<CategoryData>([]);
+  const [insights] = useState<Insight[]>([]);
 
   const fetchData = async () => {
     setIsLoading(true);
     try {
-      // TODO: REPLACE THIS BLOCK WITH ACTUAL `fetch()` TO YOUR ML BACKEND
-      // Example: const res = await fetch('http://localhost:5000/api/dashboard');
-      // const data = await res.json();
-      
-      // Simulating network delay for backend mockup
+      // Simulate network delay for backend mockup
       await new Promise(resolve => setTimeout(resolve, 800));
       
-      // Mock Data Assignment (Replace with data from fetch)
+      // Load user profile but start dashboard empty!
       setUser(mockUser);
-      setKpis(mockKPIs);
-      setTimeSeriesData(mockTimeSeriesData);
-      setCategoryData(mockCategoryData);
-      setAnomalies(mockAnomalies);
-      setInsights(mockInsights);
-      setTransactions(mockTransactions);
+      // We no longer set mock transactions so the dashboard starts completely blank
+      // as the user requested ("initially the dash board will be emplty")
+      setTransactions([]);
+      
     } catch (error) {
       console.error("Failed to fetch dashboard data:", error);
     } finally {
@@ -107,7 +136,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         timeSeriesData,
         categoryData,
         anomalies,
-        setAnomalies,
         insights,
         transactions,
         setTransactions,

@@ -1,10 +1,15 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, File, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+import io
+import csv
 from pydantic import BaseModel
 import joblib
 import pandas as pd
 import numpy as np
 import json
+import os
+import google.generativeai as genai
+from dotenv import load_dotenv
 
 app = FastAPI()
 
@@ -128,6 +133,68 @@ def home():
     return {"message": "API running 🚀"}
 
 
+@app.post("/upload-csv")
+async def upload_csv(file: UploadFile = File(...)):
+    contents = await file.read()
+    decoded = contents.decode("utf-8")
+    reader = csv.DictReader(io.StringIO(decoded))
+    
+    results = []
+    baseline_avg = 6500.0
+    
+    for idx, row in enumerate(reader):
+        try:
+            user_id = row.get("user_id", row.get("User_ID", 1))
+            amount_val = row.get("amount", row.get("Transaction_Amount", 0))
+            if not amount_val:
+                continue
+            amount = float(amount_val)
+            
+            category = row.get("category", row.get("Category", "Other"))
+            payment_mode = row.get("payment_mode", row.get("Payment_Mode", "Card"))
+            date = row.get("date", row.get("Transaction_Date", row.get("Date", "")))
+            
+            if not date or amount == 0:
+                continue
+                
+            data = {
+                "user_id": int(user_id) if str(user_id).isdigit() else 1,
+                "amount": amount,
+                "category": category,
+                "payment_mode": payment_mode,
+                "date": date
+            }
+            
+            df = create_features(data)
+            scaled = scaler.transform(df)
+            
+            cluster = int(kmeans.predict(scaled)[0])
+            anomaly = int(iso_forest.predict(df)[0])
+            
+            if amount > (baseline_avg * 50):
+                anomaly = -1
+                
+            is_anomaly = bool(anomaly == -1)
+            
+            results.append({
+                "id": f"t_csv_{idx}",
+                "userId": f"U{user_id}",
+                "date": date,
+                "description": f"{category} (Imported)",
+                "category": category,
+                "amount": amount,
+                "mode": payment_mode,
+                "isAnomaly": is_anomaly,
+                "riskLevel": "High" if is_anomaly else "Low",
+                "cluster": cluster
+            })
+        except Exception:
+            continue
+            
+    return {"transactions": results}
+
+
+
 @app.post("/predict")
 def predict(data: TransactionInput):
 
@@ -154,3 +221,52 @@ def predict(data: TransactionInput):
         "cluster": cluster,
         "anomaly": "Yes" if anomaly == -1 else "No"
     }
+
+
+# -----------------------------
+# AI CHATBOT INTEGRATION
+# -----------------------------
+load_dotenv()
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+
+# Configure Gemini if key exists
+if GEMINI_API_KEY and GEMINI_API_KEY != "YOUR_API_KEY_HERE":
+    genai.configure(api_key=GEMINI_API_KEY)
+
+class ChatRequest(BaseModel):
+    query: str
+    context: str
+
+@app.post("/chat")
+def chat_with_bot(req: ChatRequest):
+    if not GEMINI_API_KEY or GEMINI_API_KEY == "YOUR_API_KEY_HERE":
+        return {"response": "System Alert: I am missing my Gemini API key! Please add your API key to the backend `.env` file and restart the server so I can start analyzing your finances."}
+    
+    try:
+        model = genai.GenerativeModel('gemini-2.5-flash')
+        
+        # Load enhanced insights if available
+        insights_context = "{}"
+        try:
+            with open("outputs/enhanced_insights_result.json", "r") as f:
+                insights_context = f.read()
+        except Exception:
+            pass
+        
+        system_prompt = f"""You are 'FinScan Assistant', a highly intelligent AI financial advisor. 
+Your goal is to answer the user's financial questions and give smart budgeting and anomaly suggestions based strictly on their provided transaction history.
+Be concise, helpful, and professional. 
+
+USER DETAILED INSIGHTS (Aggregated Summaries, Cluster profiles, Savings ideas):
+{insights_context}
+
+USER RECENT TRANSACTION CONTEXT (JSON list of their recent transactions):
+{req.context}
+
+Respond directly to the user's latest query below using the context above. Keep responses under 4 sentences unless asked for a detailed breakdown.
+User Query: {req.query}
+"""
+        response = model.generate_content(system_prompt)
+        return {"response": response.text}
+    except Exception as e:
+        return {"response": f"Sorry, I encountered an error connecting to the AI model: {str(e)}"}

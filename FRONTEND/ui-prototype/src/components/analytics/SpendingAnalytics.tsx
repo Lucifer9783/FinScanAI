@@ -87,27 +87,37 @@ export const SpendingAnalytics: React.FC = () => {
           </CardHeader>
           <CardContent className="chart-content">
             <ResponsiveContainer width="100%" height={300}>
-              <AreaChart data={dynamicTimeSeriesData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="colorAmount" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="var(--color-primary)" stopOpacity={0.3}/>
-                    <stop offset="95%" stopColor="var(--color-primary)" stopOpacity={0}/>
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border)" />
-                <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'var(--color-text-secondary)' }} dy={10} />
-                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'var(--color-text-secondary)' }} />
-                <Tooltip content={<CustomTooltipTimeSeries />} />
-                <Area 
-                  type="monotone" 
-                  dataKey="amount" 
-                  stroke="var(--color-primary)" 
-                  fillOpacity={1} 
-                  fill="url(#colorAmount)" 
-                  strokeWidth={3}
-                  activeDot={{ r: 6, fill: 'var(--color-primary)', stroke: 'white', strokeWidth: 2 }}
-                />
-              </AreaChart>
+              {dynamicTimeSeriesData.length === 1 ? (
+                <BarChart data={dynamicTimeSeriesData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border)" />
+                  <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'var(--color-text-secondary)' }} dy={10} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'var(--color-text-secondary)' }} />
+                  <Tooltip content={<CustomTooltipTimeSeries />} />
+                  <Bar dataKey="amount" fill="var(--color-primary)" radius={[4, 4, 0, 0]} maxBarSize={60} />
+                </BarChart>
+              ) : (
+                <AreaChart data={dynamicTimeSeriesData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="colorAmount" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="var(--color-primary)" stopOpacity={0.3}/>
+                      <stop offset="95%" stopColor="var(--color-primary)" stopOpacity={0}/>
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border)" />
+                  <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'var(--color-text-secondary)' }} dy={10} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'var(--color-text-secondary)' }} />
+                  <Tooltip content={<CustomTooltipTimeSeries />} />
+                  <Area 
+                    type="monotone" 
+                    dataKey="amount" 
+                    stroke="var(--color-primary)" 
+                    fillOpacity={1} 
+                    fill="url(#colorAmount)" 
+                    strokeWidth={3}
+                    activeDot={{ r: 6, fill: 'var(--color-primary)', stroke: 'white', strokeWidth: 2 }}
+                  />
+                </AreaChart>
+              )}
             </ResponsiveContainer>
           </CardContent>
         </Card>

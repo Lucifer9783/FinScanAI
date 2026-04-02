@@ -2,8 +2,8 @@ import React from 'react';
 import { TrendingUp, PiggyBank, AlertCircle, ArrowRight } from 'lucide-react';
 import { Card, CardContent } from '../ui/Card';
 import { useAppContext } from '../../context/AppContext';
+import { InsightsCharts } from './InsightsCharts';
 import './AIInsights.css';
-
 const IconMap: { [key: string]: React.ElementType } = {
   TrendingUp,
   PiggyBank,
@@ -19,6 +19,8 @@ export const AIInsights: React.FC = () => {
         <h2 className="section-title">AI Insights</h2>
         <p className="section-subtitle text-secondary">Actionable intelligence derived from your transaction history.</p>
       </div>
+
+      <InsightsCharts />
 
       <div className="insights-grid">
         {insights.map((insight, index) => {
